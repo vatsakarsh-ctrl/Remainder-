@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Exam & Task Reminder App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbar and smooth transitions */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.015);
+        opacity: 0.95;
+      }
+    }
+
+    .alert-pulse {
+      animation: pulseSoft 2.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 antialiased">
+  <!-- Main Application Wrapper -->
+  <div id="app" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- Top Header & Controls -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <div class="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <!-- Bell SVG Icon -->
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              FocusRemind
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400" id="liveClockDisplay">
+              Loading current time...
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action & Utility Buttons -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <button
+          type="button"
+          id="btnNotifyPermission"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5"
+          title="Enable or check browser notifications"
+        >
+          <span id="notifyDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+          <span id="notifyLabel">Notifications</span>
+        </button>
+
+        <button
+          type="button"
+          id="btnSoundToggle"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition flex items-center gap-1.5"
+          title="Toggle alert chime sound"
+        >
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">Sound On</span>
+        </button>
+
+        <button
+          type="button"
+          id="btnTestChime"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition"
+          title="Test Web Audio chime"
+        >
+          Test Chime
+        </button>
+
+        <button
+          type="button"
+          id="btnThemeToggle"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition"
+          title="Toggle dark/light theme"
+        >
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Status / Info Toast Message Box (replaces alert/confirm) -->
+    <div id="statusBanner" class="hidden mt-4 rounded-xl px-4 py-3 text-sm font-medium flex items-center justify-between gap-3 border">
+      <span id="statusBannerText"></span>
+      <button type="button" id="btnCloseStatusBanner" class="text-xs opacity-75 hover:opacity-100 font-semibold">
+        Dismiss
+      </button>
+    </div>
+
+    <!-- Live Due / Overdue Alert Banner -->
+    <section id="dueAlertSection" class="hidden mt-5">
+      <div class="alert-pulse rounded-2xl border-2 border-rose-500/80 bg-rose-50 dark:bg-rose-950/50 p-4 sm:p-5 shadow-md">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-rose-200 dark:border-rose-900/70">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-rose-600 text-white text-sm font-bold">
+              !
+            </span>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-rose-900 dark:text-rose-200">
+                Due & Overdue Alerts (<span id="dueCountBadge">0</span>)
+              </h2>
+              <p class="text-xs text-rose-700 dark:text-rose-300">
+                Snooze a reminder or mark it complete to clear from active alerts.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="btnReplayChime"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-100 dark:bg-rose-900/70 text-rose-800 dark:text-rose-200 hover:bg-rose-200 dark:hover:bg-rose-800 transition"
+            >
+              🔔 Ring Chime
+            </button>
+          </div>
+        </div>
+
+        <div id="dueAlertList" class="mt-3 space-y-2.5">
+          <!-- Populated dynamically when reminders become due/overdue -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Summary Stats Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mt-6">
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-xs">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Active Reminders</p>
+        <p id="statActive" class="text-2xl font-bold mt-1 text-slate-900 dark:text-white">0</p>
+      </div>
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-xs">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Due / Overdue</p>
+        <p id="statOverdue" class="text-2xl font-bold mt-1 text-rose-600 dark:text-rose-400">0</p>
+      </div>
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-xs">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Today</p>
+        <p id="statToday" class="text-2xl font-bold mt-1 text-indigo-600 dark:text-indigo-400">0</p>
+      </div>
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-xs">
+        <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Completed</p>
+        <p id="statCompleted" class="text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">0</p>
+      </div>
+    </section>
+
+    <!-- Main Content Grid: Form on Left, List & Filters on Right -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6 items-start">
+      <!-- Add / Edit Reminder Form Panel -->
+      <section class="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="formHeading" class="text-lg font-bold text-slate-900 dark:text-white">
+            New Reminder
+          </h2>
+          <button
+            type="button"
+            id="btnCancelEdit"
+            class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline"
+          >
+            Cancel Edit
+          </button>
+        </div>
+
+        <form id="reminderForm" class="space-y-4">
+          <input type="hidden" id="editingId" value="" />
+
+          <div>
+            <label for="reminderTitle" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+              Title <span class="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              id="reminderTitle"
+              required
+              placeholder="e.g., Exam: Software Engineering (CSA1202)"
+              class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div>
+            <label for="reminderNotes" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+              Notes / Subject Tag
+            </label>
+            <textarea
+              id="reminderNotes"
+              rows="2"
+              placeholder="e.g., CSA1202 • SDLC, UML & Testing revision"
+              class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            ></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="reminderDate" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                Date <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="date"
+                id="reminderDate"
+                required
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label for="reminderTime" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                Time <span class="text-rose-500">*</span>
+              </label>
+              <input
+                type="time"
+                id="reminderTime"
+                required
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="reminderPriority" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                Priority
+              </label>
+              <select
+                id="reminderPriority"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="Low">Low</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="reminderRepeat" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                Repeat
+              </label>
+              <select
+                id="reminderRepeat"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="None" selected>None</option>
+                <option value="Daily">Daily</option>
+                <option value="Weekly">Weekly</option>
+              </select>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            id="btnSubmitReminder"
+            class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold text-sm shadow-sm transition cursor-pointer"
+          >
+            Add Reminder
+          </button>
+        </form>
+
+        <!-- Data Management Controls -->
+        <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            id="btnRestoreExams"
+            class="text-xs font-medium px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition"
+          >
+            Reset Sample Exams
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="btnClearCompleted"
+              class="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+            >
+              Clear Completed
+            </button>
+            <button
+              type="button"
+              id="btnClearAll"
+              class="text-xs font-medium px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 transition"
+            >
+              Clear All
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Reminders List & Filter Panel -->
+      <section class="lg:col-span-7 space-y-4">
+        <!-- Filter Tabs + Search + Priority Filter -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-3.5">
+          <!-- Quick Tabs -->
+          <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Reminder filter tabs">
+            <button
+              type="button"
+              data-tab="All"
+              class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-indigo-600 text-white"
+            >
+              All
+            </button>
+            <button
+              type="button"
+              data-tab="Today"
+              class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              data-tab="Upcoming"
+              class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+            >
+              Upcoming
+            </button>
+            <button
+              type="button"
+              data-tab="Completed"
+              class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+            >
+              Completed
+            </button>
+          </div>
+
+          <!-- Search & Priority Filter Row -->
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <input
+                type="search"
+                id="searchInput"
+                placeholder="Search title, notes, or subject tag..."
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 pl-9 pr-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
+              </svg>
+            </div>
+
+            <select
+              id="priorityFilter"
+              aria-label="Filter by priority"
+              class="sm:w-44 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="All">All Priorities</option>
+              <option value="High">High Priority</option>
+              <option value="Medium">Medium Priority</option>
+              <option value="Low">Low Priority</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Reminders Container -->
+        <div id="remindersList" class="space-y-3">
+          <!-- Cards rendered via JavaScript -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+          <p class="text-base font-semibold text-slate-700 dark:text-slate-200">No reminders match this view</p>
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Add a new reminder on the left or switch filter tabs to see more items.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * STORAGE KEYS & DEFAULT DATA
+     */
+    const STORAGE_KEYS = {
+      REMINDERS: 'focusremind_reminders_v1',
+      SETTINGS: 'focusremind_settings_v1'
+    };
+
+    // Pre-populated sample exam reminders matching the user's exam schedule
+    function getDefaultExamReminders() {
+      return [
+        {
+          id: 'exam-csa1202',
+          title: 'Exam: Software Engineering (CSA1202)',
+          notes: 'BCA Data Science • 01:00 PM – 04:00 PM',
+          scheduledAt: '2026-12-15T13:00',
+          priority: 'High',
+          repeat: 'None',
+          completed: false,
+          alerted: false
+        },
+        {
+          id: 'exam-csa1505',
+          title: 'Exam: OOP using Java (CSA1505)',
+          notes: 'BCA Data Science • 01:00 PM – 04:00 PM',
+          scheduledAt: '2026-12-17T13:00',
+          priority: 'High',
+          repeat: 'None',
+          completed: false,
+          alerted: false
+        },
+        {
+          id: 'exam-csa2505',
+          title: 'Exam: Analysis of Algorithms (CSA2505)',
+          notes: 'BCA Data Science • 01:00 PM – 04:00 PM',
+          scheduledAt: '2026-12-24T13:00',
+          priority: 'High',
+          repeat: 'None',
+          completed: false,
+          alerted: false
+        },
+        {
+          id: 'exam-csa2506',
+          title: 'Exam: OS and Unix Programming (CSA2506)',
+          notes: 'BCA Data Science • 01:00 PM – 04:00 PM',
+          scheduledAt: '2026-12-28T13:00',
+          priority: 'High',
+          repeat: 'None',
+          completed: false,
+          alerted: false
+        },
+        {
+          id: 'exam-csa2503',
+          title: 'Exam: Relational Database Management Systems (CSA2503)',
+          notes: 'BCA Data Science • 01:00 PM – 04:00 PM',
+          scheduledAt: '2026-12-30T13:00',
+          priority: 'High',
+          repeat: 'None',
+          completed: false,
+          alerted: false
+        }
+      ];
+    }
+
+    function getDefaultSettings() {
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return {
+        soundEnabled: true,
+        darkMode: prefersDark
+      };
+    }
+
+    /**
+     * APPLICATION STATE
+     */
+    let reminders = [];
+    let settings = getDefaultSettings();
+    let activeTab = 'All';
+    let searchQuery = '';
+    let priorityFilter = 'All';
+    let audioCtx = null;
+
+    /**
+     * PERSISTENCE HELPERS
+     */
+    function loadState() {
+      try {
+        const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        if (savedSettings) {
+          settings = { ...getDefaultSettings(), ...JSON.parse(savedSettings) };
+        }
+      } catch (err) {
+        console.error('Failed to load settings:', err);
+      }
+
+      try {
+        const rawReminders = localStorage.getItem(STORAGE_KEYS.REMINDERS);
+        if (rawReminders === null) {
+          // First visit: pre-populate with sample exam reminders
+          reminders = getDefaultExamReminders();
+          saveReminders();
+        } else {
+          const parsed = JSON.parse(rawReminders);
+          reminders = Array.isArray(parsed) ? parsed : [];
+        }
+      } catch (err) {
+        console.error('Failed to load reminders:', err);
+        reminders = getDefaultExamReminders();
+      }
+    }
+
+    function saveReminders() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.REMINDERS, JSON.stringify(reminders));
+      } catch (err) {
+        console.error('Failed to save reminders:', err);
+        showStatusBanner('Could not save reminders to browser storage.', 'error');
+      }
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+      } catch (err) {
+        console.error('Failed to save settings:', err);
+      }
+    }
+
+    /**
+     * THEME & UI STATUS HELPERS
+     */
+    function applyTheme() {
+      const root = document.documentElement;
+      if (settings.darkMode) {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+      const themeIcon = document.getElementById('themeIcon');
+      if (themeIcon) {
+        themeIcon.textContent = settings.darkMode ? '☀️' : '🌙';
+      }
+    }
+
+    function updateSoundUI() {
+      const soundIcon = document.getElementById('soundIcon');
+      const soundLabel = document.getElementById('soundLabel');
+      if (soundIcon) soundIcon.textContent = settings.soundEnabled ? '🔊' : '🔇';
+      if (soundLabel) soundLabel.textContent = settings.soundEnabled ? 'Sound On' : 'Sound Muted';
+    }
+
+    function updateNotificationPermissionUI() {
+      const dot = document.getElementById('notifyDot');
+      const label = document.getElementById('notifyLabel');
+      if (!('Notification' in window)) {
+        if (dot) dot.className = 'h-2 w-2 rounded-full bg-slate-400';
+        if (label) label.textContent = 'Unsupported';
+        return;
+      }
+
+      const perm = Notification.permission;
+      if (perm === 'granted') {
+        if (dot) dot.className = 'h-2 w-2 rounded-full bg-emerald-500';
+        if (label) label.textContent = 'Alerts Active';
+      } else if (perm === 'denied') {
+        if (dot) dot.className = 'h-2 w-2 rounded-full bg-rose-500';
+        if (label) label.textContent = 'Alerts Blocked';
+      } else {
+        if (dot) dot.className = 'h-2 w-2 rounded-full bg-amber-400';
+        if (label) label.textContent = 'Enable Alerts';
+      }
+    }
+
+    let statusTimeout = null;
+    function showStatusBanner(message, type = 'info') {
+      const banner = document.getElementById('statusBanner');
+      const textEl = document.getElementById('statusBannerText');
+      if (!banner || !textEl) return;
+
+      banner.classList.remove(
+        'hidden',
+        'bg-indigo-50', 'dark:bg-indigo-950/60', 'border-indigo-200', 'dark:border-indigo-800', 'text-indigo-900', 'dark:text-indigo-200',
+        'bg-emerald-50', 'dark:bg-emerald-950/60', 'border-emerald-200', 'dark:border-emerald-800', 'text-emerald-900', 'dark:text-emerald-200',
+        'bg-rose-50', 'dark:bg-rose-950/60', 'border-rose-200', 'dark:border-rose-800', 'text-rose-900', 'dark:text-rose-200'
+      );
+
+      if (type === 'success') {
+        banner.classList.add('bg-emerald-50', 'dark:bg-emerald-950/60', 'border-emerald-200', 'dark:border-emerald-800', 'text-emerald-900', 'dark:text-emerald-200');
+      } else if (type === 'error') {
+        banner.classList.add('bg-rose-50', 'dark:bg-rose-950/60', 'border-rose-200', 'dark:border-rose-800', 'text-rose-900', 'dark:text-rose-200');
+      } else {
+        banner.classList.add('bg-indigo-50', 'dark:bg-indigo-950/60', 'border-indigo-200', 'dark:border-indigo-800', 'text-indigo-900', 'dark:text-indigo-200');
+      }
+
+      textEl.textContent = message;
+      if (statusTimeout) clearTimeout(statusTimeout);
+      statusTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 4500);
+    }
+
+    /**
+     * WEB AUDIO CHIME & BROWSER NOTIFICATIONS
+     */
+    function playChimeSound(force = false) {
+      if (!settings.soundEnabled && !force) return;
+
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        // Pleasant 3-note chime sequence (C5 -> E5 -> G5)
+        const notes = [523.25, 659.25, 783.99];
+        const now = audioCtx.currentTime;
+
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.16 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.16 + 0.45);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(now + idx * 0.16);
+          osc.stop(now + idx * 0.16 + 0.48);
+        });
+      } catch (err) {
+        console.error('Web Audio chime failed:', err);
+      }
+    }
+
+    function sendBrowserNotification(reminder) {
+      if (!('Notification' in window)) return;
+      if (Notification.permission !== 'granted') return;
+
+      try {
+        const notif = new Notification(reminder.title, {
+          body: reminder.notes
+            ? `${reminder.notes} • ${formatDateTime(reminder.scheduledAt)}`
+            : `Scheduled for ${formatDateTime(reminder.scheduledAt)}`,
+          tag: reminder.id
+        });
+        notif.onclick = () => {
+          window.focus();
+          notif.close();
+        };
+      } catch (err) {
+        console.error('Browser notification error:', err);
+      }
+    }
+
+    async function requestNotificationPermission() {
+      if (!('Notification' in window)) {
+        showStatusBanner('Browser notifications are not supported in this browser.', 'error');
+        return;
+      }
+
+      if (Notification.permission === 'granted') {
+        showStatusBanner('Browser notifications are already enabled.', 'success');
+        updateNotificationPermissionUI();
+        return;
+      }
+
+      try {
+        const permission = await Notification.requestPermission();
+        updateNotificationPermissionUI();
+        if (permission === 'granted') {
+          showStatusBanner('Browser notifications enabled! You will get alerts when reminders are due.', 'success');
+        } else if (permission === 'denied') {
+          showStatusBanner('Notifications were blocked. Enable them in your browser site settings if desired.', 'error');
+        } else {
+          showStatusBanner('Notification permission dismissed.', 'info');
+        }
+      } catch (err) {
+        console.error('Permission request failed:', err);
+        showStatusBanner('Unable to request notification permission.', 'error');
+      }
+    }
+
+    /**
+     * DATE & TIME FORMATTING / COUNTDOWN HELPERS
+     */
+    function toLocalDateInputValue(dateObj = new Date()) {
+      const year = dateObj.getFullYear();
+      const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const day = String(dateObj.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function toLocalTimeInputValue(dateObj = new Date()) {
+      const hours = String(dateObj.getHours()).padStart(2, '0');
+      const mins = String(dateObj.getMinutes()).padStart(2, '0');
+      return `${hours}:${mins}`;
+    }
+
+    function parseScheduledDate(isoLocalStr) {
+      // isoLocalStr format: "YYYY-MM-DDTHH:mm"
+      const parsed = new Date(isoLocalStr);
+      return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    }
+
+    function formatDateTime(isoLocalStr) {
+      const d = parseScheduledDate(isoLocalStr);
+      return d.toLocaleString(undefined, {
+        weekday: 'short',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function isSameCalendarDay(dateA, dateB) {
+      return (
+        dateA.getFullYear() === dateB.getFullYear() &&
+        dateA.getMonth() === dateB.getMonth() &&
+        dateA.getDate() === dateB.getDate()
+      );
+    }
+
+    function getRelativeCountdown(isoLocalStr, isCompleted, now = new Date()) {
+      if (isCompleted) {
+        return { label: 'Completed', tone: 'completed' };
+      }
+
+      const target = parseScheduledDate(isoLocalStr);
+      const diffMs = target.getTime() - now.getTime();
+      const absMs = Math.abs(diffMs);
+
+      const totalMinutes = Math.floor(absMs / 60000);
+      const totalHours = Math.floor(absMs / 3600000);
+      const totalDays = Math.floor(absMs / 86400000);
+
+      if (diffMs <= 0) {
+        if (totalMinutes < 1) return { label: 'Due just now', tone: 'due' };
+        if (totalMinutes < 60) return { label: `Overdue by ${totalMinutes}m`, tone: 'due' };
+        if (totalHours < 24) {
+          const remMins = totalMinutes % 60;
+          return {
+            label: remMins > 0 ? `Overdue by ${totalHours}h ${remMins}m` : `Overdue by ${totalHours}h`,
+            tone: 'due'
+          };
+        }
+        return { label: `Overdue by ${totalDays}d`, tone: 'due' };
+      } else {
+        if (totalMinutes < 1) return { label: 'In < 1m', tone: 'soon' };
+        if (totalMinutes < 60) return { label: `In ${totalMinutes}m`, tone: 'soon' };
+        if (totalHours < 24) {
+          const remMins = totalMinutes % 60;
+          return {
+            label: remMins > 0 ? `In ${totalHours}h ${remMins}m` : `In ${totalHours}h`,
+            tone: 'upcoming'
+          };
+        }
+        const remHours = totalHours % 24;
+        return {
+          label: remHours > 0 ? `In ${totalDays}d ${remHours}h` : `In ${totalDays}d`,
+          tone: 'upcoming'
+        };
+      }
+    }
+
+    function getNextRepeatDateStr(isoLocalStr, repeatMode, fromDate = new Date()) {
+      const base = parseScheduledDate(isoLocalStr);
+      const next = new Date(base.getTime());
+
+      if (repeatMode === 'Daily') {
+        next.setDate(next.getDate() + 1);
+        while (next.getTime() <= fromDate.getTime()) {
+          next.setDate(next.getDate() + 1);
+        }
+      } else if (repeatMode === 'Weekly') {
+        next.setDate(next.getDate() + 7);
+        while (next.getTime() <= fromDate.getTime()) {
+          next.setDate(next.getDate() + 7);
+        }
+      }
+
+      return `${toLocalDateInputValue(next)}T${toLocalTimeInputValue(next)}`;
+    }
+
+    /**
+     * REMINDER ACTIONS (ADD, EDIT, COMPLETE, SNOOZE, DELETE)
+     */
+    function resetFormToCreateMode() {
+      const form = document.getElementById('reminderForm');
+      const editingId = document.getElementById('editingId');
+      const formHeading = document.getElementById('formHeading');
+      const btnSubmit = document.getElementById('btnSubmitReminder');
+      const btnCancelEdit = document.getElementById('btnCancelEdit');
+
+      if (form) form.reset();
+      if (editingId) editingId.value = '';
+      if (formHeading) formHeading.textContent = 'New Reminder';
+      if (btnSubmit) btnSubmit.textContent = 'Add Reminder';
+      if (btnCancelEdit) btnCancelEdit.classList.add('hidden');
+
+      const now = new Date();
+      const defaultDate = document.getElementById('reminderDate');
+      const defaultTime = document.getElementById('reminderTime');
+      const defaultPriority = document.getElementById('reminderPriority');
+      const defaultRepeat = document.getElementById('reminderRepeat');
+
+      if (defaultDate) defaultDate.value = toLocalDateInputValue(now);
+      if (defaultTime) defaultTime.value = '13:00';
+      if (defaultPriority) defaultPriority.value = 'Medium';
+      if (defaultRepeat) defaultRepeat.value = 'None';
+    }
+
+    function startEditingReminder(id) {
+      const target = reminders.find((r) => r.id === id);
+      if (!target) return;
+
+      document.getElementById('editingId').value = target.id;
+      document.getElementById('reminderTitle').value = target.title;
+      document.getElementById('reminderNotes').value = target.notes || '';
+
+      const dt = parseScheduledDate(target.scheduledAt);
+      document.getElementById('reminderDate').value = toLocalDateInputValue(dt);
+      document.getElementById('reminderTime').value = toLocalTimeInputValue(dt);
+      document.getElementById('reminderPriority').value = target.priority || 'Medium';
+      document.getElementById('reminderRepeat').value = target.repeat || 'None';
+
+      document.getElementById('formHeading').textContent = 'Edit Reminder';
+      document.getElementById('btnSubmitReminder').textContent = 'Save Changes';
+      document.getElementById('btnCancelEdit').classList.remove('hidden');
+
+      document.getElementById('reminderTitle').focus();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+
+      const editingId = document.getElementById('editingId').value.trim();
+      const title = document.getElementById('reminderTitle').value.trim();
+      const notes = document.getElementById('reminderNotes').value.trim();
+      const dateVal = document.getElementById('reminderDate').value;
+      const timeVal = document.getElementById('reminderTime').value;
+      const priority = document.getElementById('reminderPriority').value;
+      const repeat = document.getElementById('reminderRepeat').value;
+
+      if (!title || !dateVal || !timeVal) {
+        showStatusBanner('Please fill in the title, date, and time.', 'error');
+        return;
+      }
+
+      const scheduledAt = `${dateVal}T${timeVal}`;
+      const now = new Date();
+      const isFuture = parseScheduledDate(scheduledAt).getTime() > now.getTime();
+
+      if (editingId) {
+        reminders = reminders.map((item) => {
+          if (item.id !== editingId) return item;
+          return {
+            ...item,
+            title,
+            notes,
+            scheduledAt,
+            priority,
+            repeat,
+            completed: false,
+            alerted: isFuture ? false : item.alerted
+          };
+        });
+        saveReminders();
+        resetFormToCreateMode();
+        showStatusBanner('Reminder updated.', 'success');
+      } else {
+        const newReminder = {
+          id: `rem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          title,
+          notes,
+          scheduledAt,
+          priority,
+          repeat,
+          completed: false,
+          alerted: false
+        };
+        reminders.unshift(newReminder);
+        saveReminders();
+        resetFormToCreateMode();
+        showStatusBanner('Reminder added.', 'success');
+      }
+
+      renderAll();
+    }
+
+    function toggleCompleteReminder(id) {
+      const target = reminders.find((r) => r.id === id);
+      if (!target) return;
+
+      if (!target.completed) {
+        // Marking as completed
+        if (target.repeat === 'Daily' || target.repeat === 'Weekly') {
+          const nextScheduled = getNextRepeatDateStr(target.scheduledAt, target.repeat, new Date());
+          target.scheduledAt = nextScheduled;
+          target.completed = false;
+          target.alerted = false;
+          showStatusBanner(`Repeated (${target.repeat}) — next occurrence set for ${formatDateTime(nextScheduled)}.`, 'info');
+        } else {
+          target.completed = true;
+          showStatusBanner('Marked reminder as completed.', 'success');
+        }
+      } else {
+        // Reopening completed reminder
+        target.completed = false;
+        target.alerted = false;
+        showStatusBanner('Reminder moved back to active.', 'info');
+      }
+
+      saveReminders();
+      renderAll();
+    }
+
+    function snoozeReminder(id, minutes) {
+      const target = reminders.find((r) => r.id === id);
+      if (!target) return;
+
+      const snoozeUntil = new Date(Date.now() + minutes * 60000);
+      target.scheduledAt = `${toLocalDateInputValue(snoozeUntil)}T${toLocalTimeInputValue(snoozeUntil)}`;
+      target.completed = false;
+      target.alerted = false;
+
+      saveReminders();
+      renderAll();
+      showStatusBanner(`Snoozed "${target.title}" for ${minutes >= 60 ? `${minutes / 60} hour` : `${minutes} minutes`}.`, 'info');
+    }
+
+    function deleteReminder(id) {
+      const exists = reminders.some((r) => r.id === id);
+      if (!exists) return;
+      reminders = reminders.filter((r) => r.id !== id);
+      if (document.getElementById('editingId').value === id) {
+        resetFormToCreateMode();
+      }
+      saveReminders();
+      renderAll();
+      showStatusBanner('Reminder deleted.', 'info');
+    }
+
+    function restoreSampleExams() {
+      const defaults = getDefaultExamReminders();
+      const existingIds = new Set(reminders.map((r) => r.id));
+      let addedCount = 0;
+
+      defaults.forEach((sample) => {
+        if (!existingIds.has(sample.id)) {
+          reminders.push(sample);
+          addedCount += 1;
+        } else {
+          // Restore any modified/deleted sample back to original schedule
+          reminders = reminders.map((r) => (r.id === sample.id ? { ...sample } : r));
+          addedCount += 1;
+        }
+      });
+
+      saveReminders();
+      renderAll();
+      showStatusBanner(`Sample BCA exam reminders restored (${addedCount} exams).`, 'success');
+    }
+
+    function clearCompletedReminders() {
+      const before = reminders.length;
+      reminders = reminders.filter((r) => !r.completed);
+      const removed = before - reminders.length;
+      saveReminders();
+      renderAll();
+      showStatusBanner(removed > 0 ? `Cleared ${removed} completed reminder(s).` : 'No completed reminders to clear.', 'info');
+    }
+
+    function clearAllReminders() {
+      reminders = [];
+      resetFormToCreateMode();
+      saveReminders();
+      renderAll();
+      showStatusBanner('All reminders cleared.', 'info');
+    }
+
+    /**
+     * DUE / OVERDUE CHECKER (RUNS EVERY SECOND / TICK)
+     */
+    function checkDueReminders(now = new Date()) {
+      let stateChanged = false;
+      let shouldPlayChime = false;
+      const newlyAlerted = [];
+
+      reminders.forEach((rem) => {
+        if (rem.completed) return;
+        const targetTime = parseScheduledDate(rem.scheduledAt).getTime();
+        if (targetTime <= now.getTime() && !rem.alerted) {
+          rem.alerted = true;
+          stateChanged = true;
+          shouldPlayChime = true;
+          newlyAlerted.push(rem);
+        }
+      });
+
+      if (stateChanged) {
+        saveReminders();
+        if (shouldPlayChime) {
+          playChimeSound(false);
+          newlyAlerted.forEach((rem) => sendBrowserNotification(rem));
+        }
+      }
+    }
+
+    /**
+     * RENDERING FUNCTIONS
+     */
+    function getPriorityBadgeClasses(priority) {
+      switch (priority) {
+        case 'High':
+          return 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-800';
+        case 'Low':
+          return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700';
+        case 'Medium':
+        default:
+          return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-200 dark:border-amber-800';
+      }
+    }
+
+    function getCountdownBadgeClasses(tone) {
+      switch (tone) {
+        case 'due':
+          return 'bg-rose-600 text-white';
+        case 'soon':
+          return 'bg-amber-500 text-white';
+        case 'completed':
+          return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+        case 'upcoming':
+        default:
+          return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300';
+      }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str || '';
+      return div.innerHTML;
+    }
+
+    function renderLiveClock(now = new Date()) {
+      const el = document.getElementById('liveClockDisplay');
+      if (!el) return;
+      el.textContent = now.toLocaleString(undefined, {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    }
+
+    function renderStats(now = new Date()) {
+      const activeList = reminders.filter((r) => !r.completed);
+      const overdueList = activeList.filter((r) => parseScheduledDate(r.scheduledAt).getTime() <= now.getTime());
+      const todayList = activeList.filter((r) => isSameCalendarDay(parseScheduledDate(r.scheduledAt), now));
+      const completedList = reminders.filter((r) => r.completed);
+
+      document.getElementById('statActive').textContent = String(activeList.length);
+      document.getElementById('statOverdue').textContent = String(overdueList.length);
+      document.getElementById('statToday').textContent = String(todayList.length);
+      document.getElementById('statCompleted').textContent = String(completedList.length);
+    }
+
+    function renderDueAlertBanner(now = new Date()) {
+      const section = document.getElementById('dueAlertSection');
+      const listEl = document.getElementById('dueAlertList');
+      const countBadge = document.getElementById('dueCountBadge');
+      if (!section || !listEl || !countBadge) return;
+
+      const dueItems = reminders
+        .filter((r) => !r.completed && parseScheduledDate(r.scheduledAt).getTime() <= now.getTime())
+        .sort((a, b) => parseScheduledDate(a.scheduledAt).getTime() - parseScheduledDate(b.scheduledAt).getTime());
+
+      if (dueItems.length === 0) {
+        section.classList.add('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      section.classList.remove('hidden');
+      countBadge.textContent = String(dueItems.length);
+
+      listEl.innerHTML = dueItems
+        .map((item) => {
+          const countdown = getRelativeCountdown(item.scheduledAt, false, now);
+          return `
+            <div class="rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800/80 p-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-semibold text-sm sm:text-base text-slate-900 dark:text-white truncate">
+                    ${escapeHtml(item.title)}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200">
+                    ${escapeHtml(countdown.label)}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  ${escapeHtml(formatDateTime(item.scheduledAt))}${item.notes ? ` • ${escapeHtml(item.notes)}` : ''}
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onclick="snoozeReminder('${item.id}', 5)"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-950 dark:hover:bg-amber-900 dark:text-amber-200 transition cursor-pointer"
+                >
+                  +5m
+                </button>
+                <button
+                  type="button"
+                  onclick="snoozeReminder('${item.id}', 15)"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-950 dark:hover:bg-amber-900 dark:text-amber-200 transition cursor-pointer"
+                >
+                  +15m
+                </button>
+                <button
+                  type="button"
+                  onclick="snoozeReminder('${item.id}', 60)"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 dark:bg-amber-950 dark:hover:bg-amber-900 dark:text-amber-200 transition cursor-pointer"
+                >
+                  +1h
+                </button>
+                <button
+                  type="button"
+                  onclick="toggleCompleteReminder('${item.id}')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer"
+                >
+                  Complete
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function getFilteredReminders(now = new Date()) {
+      const q = searchQuery.trim().toLowerCase();
+
+      return reminders
+        .filter((item) => {
+          const itemDate = parseScheduledDate(item.scheduledAt);
+
+          // Tab filter
+          if (activeTab === 'Completed') {
+            if (!item.completed) return false;
+          } else if (activeTab === 'Today') {
+            if (item.completed || !isSameCalendarDay(itemDate, now)) return false;
+          } else if (activeTab === 'Upcoming') {
+            if (item.completed || itemDate.getTime() <= now.getTime()) return false;
+          } else if (activeTab === 'All') {
+            // Show active reminders first or all; keeping active + completed clearly styled
+          }
+
+          // Priority filter
+          if (priorityFilter !== 'All' && item.priority !== priorityFilter) {
+            return false;
+          }
+
+          // Search filter
+          if (q) {
+            const haystack = `${item.title} ${item.notes || ''} ${item.priority}`.toLowerCase();
+            if (!haystack.includes(q)) return false;
+          }
+
+          return true;
+        })
+        .sort((a, b) => {
+          // Completed items at bottom in 'All' view
+          if (a.completed !== b.completed) {
+            return a.completed ? 1 : -1;
+          }
+          return parseScheduledDate(a.scheduledAt).getTime() - parseScheduledDate(b.scheduledAt).getTime();
+        });
+    }
+
+    function renderRemindersList(now = new Date()) {
+      const listEl = document.getElementById('remindersList');
+      const emptyEl = document.getElementById('emptyState');
+      if (!listEl || !emptyEl) return;
+
+      const filtered = getFilteredReminders(now);
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+
+      listEl.innerHTML = filtered
+        .map((item) => {
+          const countdown = getRelativeCountdown(item.scheduledAt, item.completed, now);
+          const isDueNow = !item.completed && parseScheduledDate(item.scheduledAt).getTime() <= now.getTime();
+
+          return `
+            <article class="rounded-2xl bg-white dark:bg-slate-900 border ${
+              isDueNow
+                ? 'border-rose-400 dark:border-rose-700'
+                : 'border-slate-200 dark:border-slate-800'
+            } p-4 sm:p-5 shadow-xs transition hover:border-slate-300 dark:hover:border-slate-700 ${
+              item.completed ? 'opacity-70' : ''
+            }">
+              <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div class="flex items-start gap-3 min-w-0">
+                  <input
+                    type="checkbox"
+                    ${item.completed ? 'checked' : ''}
+                    onchange="toggleCompleteReminder('${item.id}')"
+                    aria-label="Mark ${escapeHtml(item.title)} as ${item.completed ? 'incomplete' : 'complete'}"
+                    class="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0"
+                  />
+                  <div class="min-w-0">
+                    <h3 class="text-base font-semibold text-slate-900 dark:text-white break-words ${
+                      item.completed ? 'line-through text-slate-500 dark:text-slate-400' : ''
+                    }">
+                      ${escapeHtml(item.title)}
+                    </h3>
+                    ${
+                      item.notes
+                        ? `<p class="text-sm text-slate-600 dark:text-slate-400 mt-1 break-words">${escapeHtml(item.notes)}</p>`
+                        : ''
+                    }
+                    <div class="flex flex-wrap items-center gap-2 mt-2.5">
+                      <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        🗓️ ${escapeHtml(formatDateTime(item.scheduledAt))}
+                      </span>
+                      <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${getCountdownBadgeClasses(countdown.tone)}">
+                        ${escapeHtml(countdown.label)}
+                      </span>
+                      <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${getPriorityBadgeClasses(item.priority)}">
+                        ${escapeHtml(item.priority)}
+                      </span>
+                      ${
+                        item.repeat && item.repeat !== 'None'
+                          ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300">
+                               ↻ ${escapeHtml(item.repeat)}
+                             </span>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Card Actions -->
+                <div class="flex flex-wrap sm:flex-col items-end gap-1.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800 shrink-0">
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onclick="startEditingReminder('${item.id}')"
+                      class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onclick="deleteReminder('${item.id}')"
+                      class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/70 text-rose-700 dark:text-rose-300 transition cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
+
+                  ${
+                    !item.completed
+                      ? `<div class="flex items-center gap-1">
+                           <button
+                             type="button"
+                             onclick="snoozeReminder('${item.id}', 5)"
+                             title="Snooze 5 minutes"
+                             class="px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 transition cursor-pointer"
+                           >
+                             +5m
+                           </button>
+                           <button
+                             type="button"
+                             onclick="snoozeReminder('${item.id}', 15)"
+                             title="Snooze 15 minutes"
+                             class="px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 transition cursor-pointer"
+                           >
+                             +15m
+                           </button>
+                           <button
+                             type="button"
+                             onclick="snoozeReminder('${item.id}', 60)"
+                             title="Snooze 1 hour"
+                             class="px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 transition cursor-pointer"
+                           >
+                             +1h
+                           </button>
+                         </div>`
+                      : ''
+                  }
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function renderAll() {
+      const now = new Date();
+      renderLiveClock(now);
+      renderStats(now);
+      renderDueAlertBanner(now);
+      renderRemindersList(now);
+    }
+
+    /**
+     * EVENT LISTENERS & INITIALIZATION
+     */
+    function bindEvents() {
+      document.getElementById('reminderForm').addEventListener('submit', handleFormSubmit);
+      document.getElementById('btnCancelEdit').addEventListener('click', resetFormToCreateMode);
+
+      document.getElementById('btnCloseStatusBanner').addEventListener('click', () => {
+        document.getElementById('statusBanner').classList.add('hidden');
+      });
+
+      document.getElementById('btnNotifyPermission').addEventListener('click', requestNotificationPermission);
+
+      document.getElementById('btnSoundToggle').addEventListener('click', () => {
+        settings.soundEnabled = !settings.soundEnabled;
+        saveSettings();
+        updateSoundUI();
+        if (settings.soundEnabled) {
+          playChimeSound(true);
+        }
+        showStatusBanner(settings.soundEnabled ? 'Alert chime sound enabled.' : 'Alert chime sound muted.', 'info');
+      });
+
+      document.getElementById('btnTestChime').addEventListener('click', () => {
+        playChimeSound(true);
+        showStatusBanner('Playing test chime.', 'info');
+      });
+
+      document.getElementById('btnReplayChime').addEventListener('click', () => {
+        playChimeSound(true);
+      });
+
+      document.getElementById('btnThemeToggle').addEventListener('click', () => {
+        settings.darkMode = !settings.darkMode;
+        saveSettings();
+        applyTheme();
+      });
+
+      document.getElementById('btnRestoreExams').addEventListener('click', restoreSampleExams);
+      document.getElementById('btnClearCompleted').addEventListener('click', clearCompletedReminders);
+      document.getElementById('btnClearAll').addEventListener('click', clearAllReminders);
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.getAttribute('data-tab') || 'All';
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            const isSelected = b.getAttribute('data-tab') === activeTab;
+            b.className = isSelected
+              ? 'tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-indigo-600 text-white'
+              : 'tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+          });
+          renderRemindersList(new Date());
+        });
+      });
+
+      // Search & Priority filter
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        searchQuery = e.target.value || '';
+        renderRemindersList(new Date());
+      });
+
+      document.getElementById('priorityFilter').addEventListener('change', (e) => {
+        priorityFilter = e.target.value || 'All';
+        renderRemindersList(new Date());
+      });
+    }
+
+    function initApp() {
+      loadState();
+      applyTheme();
+      updateSoundUI();
+      updateNotificationPermissionUI();
+      resetFormToCreateMode();
+      bindEvents();
+
+      const now = new Date();
+      checkDueReminders(now);
+      renderAll();
+
+      // Tick every second to keep live clock, countdown badges, and due alerts accurate
+      setInterval(() => {
+        const tickNow = new Date();
+        checkDueReminders(tickNow);
+        renderAll();
+      }, 1000);
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
